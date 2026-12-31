@@ -322,6 +322,46 @@ export function hideSecrets(msg) {
 	}
 }
 
+// --- up arrow ---
+
+const HISTORY_SIZE = 100;
+let sent = []; // Only in memory, so it's gone when the page closes.
+let position = 0; // Where the arrows are in it. At the end means your own draft.
+let draft = "";
+
+function hasSecret(text) {
+	let command = text
+		.replace(/^\s*\/?(?:msg|query|notice)\s+\S+\s+/i, "")
+		.replace(/^\s*\/?(?:ns|bs|cs|nickserv|bouncerserv|chanserv)\s+/i, "");
+	return SECRETS.some((re) => re.test(command)) || /^\s*\/?quote\s+(?:pass|oper|privmsg|authenticate)\b/i.test(text);
+}
+
+/** Keep what you sent for the up arrow, unless there's a password in it. */
+export function remember(text) {
+	if (text.trim() && !hasSecret(text) && sent[sent.length - 1] !== text) {
+		sent.push(text);
+		sent = sent.slice(-HISTORY_SIZE);
+	}
+	position = sent.length;
+	draft = "";
+}
+
+/** The text to show after an up or down press, or null if the key isn't for us. */
+export function recall(event, text) {
+	if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+		return null;
+	}
+	let step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+	if (!step || position + step < 0 || position + step > sent.length) {
+		return null;
+	}
+	if (position === sent.length) {
+		draft = text;
+	}
+	position += step;
+	return position === sent.length ? draft : sent[position];
+}
+
 /** Stop a mistyped command from being posted in a channel. */
 export function blockMistake(app, text) {
 	let buf = app.state.buffers.get(app.state.activeBuffer);

@@ -9,6 +9,7 @@ A patch for [gamja](https://codeberg.org/emersion/gamja), the IRC web client, fo
 - `/net`: every network's status, with reconnect, login and nickname forms
 - `/list [word]`: channels in a table you can sort and search
 - `/fix`, `/login`, `/find`, `/bs`, `/ns`, `/cs`
+- Up and down arrows bring back what you sent before. Passwords are never kept
 - Click a name in a channel for details and op tools
 - Common errors explained in plain English
 - Mistyped commands are blocked, and passwords sent to services are hidden
@@ -33,6 +34,8 @@ What each hook does:
 | components/app.js | `handleNickClick`: opens the person menu in channels |
 | components/app.js | `handleComposerSubmit`: blocks mistyped commands |
 | components/app.js | `render`: draws the two new dialogs, and passes `onCommand` to the header |
+| components/composer.js | up and down arrow history |
+| components/help.js | lists the up arrow in `/help` |
 | components/buffer.js | explains error lines |
 | components/buffer-header.js | adds the Reconnect, Login and Networks buttons |
 | index.html | loads the stylesheet, after gamja's own |

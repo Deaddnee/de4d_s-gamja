@@ -119,6 +119,56 @@ index 3112a57..acc5507 100644
  		}
  
  		if (!content) {
+diff --git a/components/composer.js b/components/composer.js
+index eaa5659..be4f175 100644
+--- a/components/composer.js
++++ b/components/composer.js
+@@ -1,4 +1,5 @@
+ import { html, Component, createRef } from "../lib/index.js";
++import { recall, remember } from "../de4d/de4d.js";
+ 
+ function encodeContentDisposition(filename) {
+ 	// Encode filename according to RFC 5987 if necessary. Note,
+@@ -39,6 +40,7 @@ export default class Composer extends Component {
+ 
+ 	handleSubmit(event) {
+ 		event.preventDefault();
++		remember(this.state.text);
+ 		this.props.onSubmit(this.state.text);
+ 		this.setState({ text: "" });
+ 	}
+@@ -46,6 +48,15 @@ export default class Composer extends Component {
+ 	handleInputKeyDown(event) {
+ 		let input = event.target;
+ 
++		let recalled = recall(event, this.state.text);
++		if (recalled !== null) {
++			event.preventDefault();
++			this.setState({ text: recalled }, () => {
++				input.setSelectionRange(recalled.length, recalled.length);
++			});
++			return;
++		}
++
+ 		if (!this.props.autocomplete || event.key !== "Tab") {
+ 			return;
+ 		}
+diff --git a/components/help.js b/components/help.js
+index d069bb9..c555dc7 100644
+--- a/components/help.js
++++ b/components/help.js
+@@ -26,6 +26,11 @@ function KeyBindingsHelp() {
+ 		`;
+ 	});
+ 
++	l.push(html`
++		<dt><kbd>ArrowUp</kbd></dt>
++		<dd>Bring back what you sent before</dd>
++	`);
++
+ 	l.push(html`
+ 		<dt><kbd>Tab</kbd></dt>
+ 		<dd>Automatically complete nickname or channel</dd>
 diff --git a/index.html b/index.html
 index ec656db..7bba6de 100644
 --- a/index.html
