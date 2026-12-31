@@ -817,7 +817,7 @@ export function about() {
 			<img src=${icon.href} alt="" width="56" height="56"/>
 			<div>
 				<strong>gamja, de4d's version :3</strong>
-				<p>Run and modded by de4d, also known as de4ddne3.</p>
+				<p>Run && modded by de4d.</p>
 				<p class="de4d-links">
 					${link("https://de4d.lol", "de4d.lol")}
 					${link("https://github.com/Deaddnee/de4d_s-gamja", "Source code")}
