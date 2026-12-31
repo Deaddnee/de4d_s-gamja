@@ -1,0 +1,133 @@
+diff --git a/components/app.js b/components/app.js
+index c203cc5..bb91ad8 100644
+--- a/components/app.js
++++ b/components/app.js
+@@ -17,6 +17,7 @@ import SwitcherForm from "./switcher-form.js";
+ import Composer from "./composer.js";
+ import ScrollManager from "./scroll-manager.js";
+ import Dialog from "./dialog.js";
++import * as de4d from "../de4d/de4d.js";
+ import { html, Component, createRef } from "../lib/index.js";
+ import { strip as stripANSI } from "../lib/ansi.js";
+ import { SERVER_BUFFER, BufferType, ReceiptType, ServerStatus, Unread, BufferEventsDisplayMode, State, getServerName, receiptFromMessage, isReceiptBefore, isMessageBeforeReceipt, SettingsContext } from "../state.js";
+@@ -51,6 +52,8 @@ const configPromise = fetch("./config.json")
+ 
+ const CHATHISTORY_MAX_SIZE = 4000;
+ 
++de4d.addCommands(commands);
++
+ function isProduction() {
+ 	// NODE_ENV is set by the Parcel build system
+ 	try {
+@@ -646,6 +649,8 @@ export default class App extends Component {
+ 	}
+ 
+ 	prepareChatMessage(serverID, msg) {
++		de4d.hideSecrets(msg);
++
+ 		// Treat server-wide broadcasts as highlights. They're sent by server
+ 		// operators and can contain important information.
+ 		if (msg.isHighlight === undefined) {
+@@ -1084,6 +1089,10 @@ export default class App extends Component {
+ 			return; // Handled by the caller
+ 		}
+ 
++		if (de4d.takeListReply(this, serverID, msg)) {
++			return;
++		}
++
+ 		let destBuffers = this.routeMessage(serverID, msg);
+ 
+ 		this.setState((state) => State.handleMessage(state, msg, serverID, client));
+@@ -1431,6 +1440,9 @@ export default class App extends Component {
+ 	}
+ 
+ 	handleNickClick(nick) {
++		if (de4d.clickNick(this, nick)) {
++			return;
++		}
+ 		this.open(nick);
+ 	}
+ 
+@@ -1616,6 +1628,10 @@ export default class App extends Component {
+ 			return;
+ 		}
+ 
++		if (de4d.blockMistake(this, text)) {
++			return;
++		}
++
+ 		if (text.startsWith("//")) {
+ 			text = text.slice(1);
+ 		} else if (text.startsWith("/")) {
+@@ -2076,6 +2092,7 @@ export default class App extends Component {
+ 						onAddNetwork=${this.handleAddNetworkClick}
+ 						onManageNetwork=${() => this.handleManageNetworkClick(activeBuffer.server)}
+ 						onOpenSettings=${this.handleOpenSettingsClick}
++						onCommand=${(command) => this.executeCommand(command)}
+ 					/>
+ 				</section>
+ 			`;
+@@ -2210,6 +2227,10 @@ export default class App extends Component {
+ 			break;
+ 		}
+ 
++		if (!dialog) {
++			dialog = de4d.renderDialog(this);
++		}
++
+ 		let error = null;
+ 		if (this.state.error) {
+ 			error = html`
+diff --git a/components/buffer-header.js b/components/buffer-header.js
+index 5b2b56a..78bfc5a 100644
+--- a/components/buffer-header.js
++++ b/components/buffer-header.js
+@@ -3,6 +3,7 @@ import linkify from "../lib/linkify.js";
+ import { strip as stripANSI } from "../lib/ansi.js";
+ import { BufferType, ServerStatus, getServerName } from "../state.js";
+ import * as irc from "../lib/irc.js";
++import { headerButtons } from "../de4d/de4d.js";
+ 
+ const UserStatus = {
+ 	HERE: "here",
+@@ -84,6 +85,7 @@ export default function BufferHeader(props) {
+ 			>Settings</button>
+ 		`;
+ 
++		actions.push(...headerButtons(props));
+ 		if (props.server.isBouncer) {
+ 			if (props.server.bouncerNetID) {
+ 				if (fullyConnected) {
+diff --git a/components/buffer.js b/components/buffer.js
+index 3112a57..acc5507 100644
+--- a/components/buffer.js
++++ b/components/buffer.js
+@@ -1,5 +1,6 @@
+ import { html, Component } from "../lib/index.js";
+ import linkify from "../lib/linkify.js";
++import { explain } from "../de4d/de4d.js";
+ import * as irc from "../lib/irc.js";
+ import { strip as stripANSI } from "../lib/ansi.js";
+ import { BufferType, ServerStatus, BufferEventsDisplayMode, getMessageURL, isMessageBeforeReceipt, SettingsContext } from "../state.js";
+@@ -292,7 +293,7 @@ class LogLine extends Component {
+ 			if (irc.isError(msg.command) && msg.command != irc.ERR_NOMOTD) {
+ 				lineClass = "error";
+ 			}
+-			content = html`${msg.command} ${linkify(msg.params.join(" "))}`;
++			content = html`${msg.command} ${linkify(msg.params.join(" "))}${irc.isError(msg.command) && explain(msg)}`;
+ 		}
+ 
+ 		if (!content) {
+diff --git a/index.html b/index.html
+index ec656db..7bba6de 100644
+--- a/index.html
++++ b/index.html
+@@ -5,6 +5,7 @@
+ 		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'none'; object-src 'none'; connect-src *;">
+ 		<title>gamja IRC client</title>
+ 		<link rel="stylesheet" href="./style.css">
++		<link rel="stylesheet" href="./de4d/de4d.css">
+ 		<script type="module" src="./main.js"></script>
+ 		<meta name="viewport" content="width=device-width, initial-scale=1">
+ 		<link rel="manifest" href="manifest.json">

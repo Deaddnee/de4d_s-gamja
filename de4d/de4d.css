@@ -1,0 +1,88 @@
+@font-face { font-family: "DM Mono"; src: url("./DMMono.ttf"); }
+@font-face { font-family: "Bruno Ace"; src: url("./BrunoAce.ttf"); }
+
+:root {
+	color-scheme: dark;
+	--pink: #ff8be2;
+	--blue: #8be2ff;
+	--main-background: #000;
+	--main-color: #f4eef3;
+	--sidebar-background: #100b0f;
+	--expander-background: #2c2029;
+	--expander-background-hover: #40303c;
+	--expander-border: #6d5767;
+	--button-color: var(--blue);
+	--button-background: #14212a;
+	--button-background-hover: #1f3643;
+	--button-border: #2c2029;
+	--danger-button-color: #ffd9e0;
+	--danger-button-background: #5c1428;
+	--danger-button-background-hover: #8a1e3c;
+	--danger-button-border: #2c2029;
+	--green: #7fe0a0;
+	--gray: #a797a3;
+	--red: #ff7088;
+}
+
+body, button, input, select { font-family: "DM Mono", monospace; }
+.dialog h2, .dialog h3, #buffer-header .title { font-family: "Bruno Ace", sans-serif; font-weight: normal; }
+.dialog h2 { color: var(--pink); }
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+#buffer-list li.unread-message a { color: var(--blue); }
+#buffer-list li.unread-highlight a { color: var(--pink); }
+#buffer-list li.error a { color: var(--red); }
+/* Last, so it wins over the colors above. */
+#buffer-list li.active a { color: #000; background: var(--pink); }
+#buffer .logline.error, #buffer .error { color: var(--red); }
+#error-msg, #error-msg button { background: #5c1428; color: #ffd9e0; }
+#buffer-header .actions { flex-wrap: wrap; }
+
+.dialog .dialog-body { background: var(--sidebar-background); color: var(--main-color); border: 1px solid var(--pink); }
+.de4d-hint { display: block; margin: 2px 0 6px 2ch; color: var(--blue); }
+.de4d-panel { display: grid; gap: 12px; min-width: min(30rem, 80vw); }
+.de4d-panel p { margin: 0; }
+.de4d-panel > button { justify-self: start; }
+.de4d-net { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #2c2029; }
+.de4d-net-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.de4d-net-top .de4d-buttons { margin-left: auto; }
+.de4d-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.de4d-panel button { padding: 0.45rem 0.7rem; }
+.de4d-dot { color: var(--red); }
+.de4d-dot.connected { color: var(--green); }
+.de4d-dot.connecting { color: #ffc774; }
+.de4d-dim { color: var(--gray); }
+.de4d-error { color: var(--red); }
+.de4d-note { color: var(--green); }
+.de4d-net form { display: grid; gap: 8px; margin: 0; }
+.de4d-net h3 { margin: 8px 0 0; font-size: 1rem; }
+.de4d-net label:not(.de4d-check) { display: grid; gap: 4px; }
+.de4d-net input:not([type="checkbox"]) {
+	padding: 0.45rem; background: #000; color: var(--main-color); border: 1px solid #40303c; font-size: 1rem;
+}
+.de4d-net form button { justify-self: start; }
+.de4d-who { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.de4d-who dt { color: var(--gray); }
+.de4d-who dd { margin: 0; overflow-wrap: anywhere; }
+
+.dialog .dialog-body:has(.de4d-list) { max-width: min(60rem, 96vw); width: 100%; box-sizing: border-box; }
+.de4d-list { min-width: 0; }
+.de4d-list-top { display: flex; gap: 8px; }
+.de4d-list-top input {
+	flex: 1; min-width: 0; padding: 0.45rem; background: #000; color: var(--main-color); border: 1px solid #40303c; font-size: 1rem;
+}
+.de4d-list-top button:disabled { opacity: 0.5; cursor: default; }
+.de4d-table { height: 55vh; overflow: auto; }
+.de4d-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.de4d-table th { position: sticky; top: 0; padding: 0; background: var(--sidebar-background); text-align: left; }
+.de4d-table th button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--pink); text-align: inherit; color: var(--pink); font-size: 0.9rem; }
+.de4d-table th.de4d-name { width: 32%; }
+.de4d-table th.de4d-users { width: 7.5rem; }
+.de4d-table .de4d-users { text-align: right; }
+.de4d-table td { padding: 5px 0.7rem; border-bottom: 1px solid #2c2029; vertical-align: top; }
+.de4d-table td.de4d-name { overflow-wrap: anywhere; }
+.de4d-table td.de4d-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gray); }
+@media (max-width: 640px) {
+	.de4d-table .de4d-topic { display: none; }
+	.de4d-table th.de4d-name { width: auto; }
+}
