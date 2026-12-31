@@ -4,7 +4,7 @@ import { html, Component } from "../lib/index.js";
 import * as irc from "../lib/irc.js";
 import { strip as stripANSI } from "../lib/ansi.js";
 import Dialog from "../components/dialog.js";
-import { BufferType, ServerStatus } from "../state.js";
+import { BufferType, ServerStatus, Unread } from "../state.js";
 
 const SERVICES = ["nickserv", "bouncerserv", "chanserv", "saslserv"];
 
@@ -194,7 +194,7 @@ class ChannelList extends Component {
 						aria-label="Search channels"
 						placeholder="Search names and topics"
 						value=${query}
-						autofocus
+						autofocus=${!isPhone()}
 						onInput=${(event) => this.setState({ query: event.target.value })}
 					/>
 					<button type="button" disabled=${!list.done} onClick=${() => { requestList(app, list.serverID, list.params); app.setState({}); }}>Refresh</button>
@@ -580,8 +580,176 @@ export function clickNick(app, nick) {
 	if (!buf || buf.type !== BufferType.CHANNEL) {
 		return false;
 	}
+	app.closeMemberList();
 	app.openDialog("de4d-person", { nick, buffer: buf.id });
 	return true;
+}
+
+// --- phones ---
+
+function isPhone() {
+	return window.matchMedia("(max-width: 640px)").matches;
+}
+
+/** iOS turns quotes curly and -- into a long dash, which breaks commands. */
+export function straighten(text) {
+	if (!/^\s*\//.test(text)) {
+		return text;
+	}
+	return text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/—/g, "--");
+}
+
+/** The bar at the top on phones: chats, who's here and more. */
+export function phoneBar(props, name) {
+	let { app } = props;
+	let waiting = 0, mentions = 0;
+	for (let buf of app.state.buffers.values()) {
+		if (buf.id !== props.buffer.id) {
+			waiting += buf.unread !== Unread.NONE;
+			mentions += buf.unread === Unread.HIGHLIGHT;
+		}
+	}
+	let label = waiting ? `Chats, ${waiting} with new messages` : "Chats";
+	return html`
+		<div class="de4d-bar">
+			<button type="button" aria-label=${label} onClick=${() => app.toggleBufferList()}>
+				☰${waiting > 0 && html`<span class="de4d-badge ${mentions ? "mention" : ""}">${waiting}</span>`}
+			</button>
+			<strong>${name}</strong>
+			${props.buffer.type === BufferType.CHANNEL && html`
+				<button type="button" onClick=${() => app.toggleMemberList()}>People ${props.buffer.members.size}</button>
+			`}
+			<button type="button" aria-label="More" onClick=${(event) => {
+				event.currentTarget.closest("#buffer-header").classList.toggle("de4d-more");
+			}}>⋯</button>
+		</div>
+	`;
+}
+
+/** Phone keyboards have no arrows or Tab, so these do the same thing. */
+export function composerButtons(composer) {
+	let press = (key) => {
+		let input = composer.textInput.current;
+		input.focus();
+		composer.handleInputKeyDown({ key, target: input, preventDefault() {} });
+	};
+	let keepKeyboard = (event) => event.preventDefault();
+	return html`
+		<div class="de4d-keys" onMouseDown=${keepKeyboard}>
+			<button type="button" aria-label="Bring back what you sent before" onClick=${() => press("ArrowUp")}>↑</button>
+			<button type="button" aria-label="Finish the name" onClick=${() => press("Tab")}>⇥</button>
+			<button class="de4d-send">Send</button>
+		</div>
+	`;
+}
+
+/** Phones cut connections in the background without telling the page. Check on return. */
+function checkConnection(client) {
+	if (!client.autoReconnect) {
+		return; // Disconnected on purpose.
+	}
+	if (!navigator.onLine) {
+		return; // gamja reconnects by itself once there's signal again.
+	}
+	if (!client.ws) {
+		client.reconnect();
+		return;
+	}
+	if (client.ws.readyState !== WebSocket.OPEN) {
+		return; // Already connecting.
+	}
+	let ws = client.ws;
+	let timer = setTimeout(() => {
+		if (!client.ws && client.autoReconnect && navigator.onLine) {
+			client.reconnect(); // It closed meanwhile, so skip gamja's wait.
+		}
+		if (client.ws !== ws) {
+			return;
+		}
+		// Nothing came back. Run gamja's own clean-up now, not when the dead
+		// connection finally times out. lib/client.js ignores it when it does.
+		ws.dispatchEvent(new CloseEvent("close", { code: 1001 }));
+		ws.close();
+		client.reconnect();
+	}, 4000);
+	ws.addEventListener("message", () => clearTimeout(timer), { once: true });
+	client.send({ command: "PING", params: ["gamja"] });
+}
+
+export function setupPhone(app) {
+	let hiddenAt = 0;
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			hiddenAt = Date.now();
+		} else if (hiddenAt && Date.now() - hiddenAt > 5000) {
+			app.clients.forEach(checkConnection);
+		}
+	});
+
+	// Safari doesn't shrink the page for the keyboard, so do it here.
+	let viewport = window.visualViewport;
+	let bufferHeight = 0;
+	let fit = () => {
+		let buffer = document.querySelector("#buffer");
+		let atBottom = buffer && buffer.scrollHeight - buffer.scrollTop - bufferHeight < 40;
+		let root = document.documentElement;
+		root.style.setProperty("--de4d-height", `${viewport.height}px`);
+		root.classList.toggle("de4d-keyboard", window.innerHeight - viewport.height > 120);
+		if (isPhone() && viewport.scale === 1) {
+			window.scrollTo(0, 0);
+		}
+		if (buffer) {
+			if (atBottom) {
+				buffer.scrollTop = buffer.scrollHeight;
+			}
+			bufferHeight = buffer.clientHeight;
+		}
+	};
+	if (viewport) {
+		viewport.addEventListener("resize", fit);
+		fit();
+	}
+
+	// A tap outside an open side panel closes it, and the more menu.
+	document.addEventListener("click", (event) => {
+		let more = document.querySelector("#buffer-header.de4d-more");
+		if (more && !event.target.closest(".de4d-bar")) {
+			setTimeout(() => more.classList.remove("de4d-more"), 0);
+		}
+		let { bufferList, memberList } = app.state.openPanels;
+		if (isPhone() && (bufferList || memberList) && !event.target.closest("#buffer-list, #member-list, .dialog")) {
+			event.preventDefault();
+			event.stopPropagation();
+			app.closeBufferList();
+			app.closeMemberList();
+		}
+	}, { capture: true });
+
+	// Swipe right for chats, left for people, and back again to close.
+	let start = null;
+	document.addEventListener("touchstart", (event) => {
+		let usable = event.touches.length === 1 && event.target.closest("#buffer, #buffer-list, #member-list");
+		// Safari's own back gesture starts at the very edge, so leave that alone.
+		let x = event.touches[0].clientX;
+		start = usable && isPhone() && x > 24 && x < window.innerWidth - 24 ? event.touches[0] : null;
+	}, { passive: true });
+	document.addEventListener("touchend", (event) => {
+		if (!start) {
+			return;
+		}
+		let end = event.changedTouches[0];
+		let across = end.clientX - start.clientX, down = Math.abs(end.clientY - start.clientY);
+		start = null;
+		if (Math.abs(across) < 70 || down > 40) {
+			return;
+		}
+		let { bufferList, memberList } = app.state.openPanels;
+		if (across > 0) {
+			memberList ? app.closeMemberList() : bufferList || app.toggleBufferList();
+		} else {
+			bufferList ? app.closeBufferList() : memberList || app.toggleMemberList();
+		}
+	}, { passive: true });
 }
 
 // --- hooks for gamja's own components ---
@@ -623,6 +791,41 @@ export function renderDialog(app) {
 		`;
 	}
 	return null;
+}
+
+const icon = new URL("icon-180.png", import.meta.url);
+
+function link(url, text) {
+	return html`<a href=${url} target="_blank" rel="noopener">${text}</a>`;
+}
+
+// At the bottom of the login page.
+export function credit() {
+	return html`
+		<footer class="de4d-credit">
+			<img src=${icon.href} alt="" width="32" height="32"/>
+			<span>Run and modded by ${link("https://de4d.lol", "de4d")} :3</span>
+			${link("https://github.com/Deaddnee/de4d_s-gamja", "Source code")}
+		</footer>
+	`;
+}
+
+export function about() {
+	return html`
+		<section class="de4d-about">
+			<h3>About</h3>
+			<img src=${icon.href} alt="" width="56" height="56"/>
+			<div>
+				<strong>gamja, de4d's version :3</strong>
+				<p>Run and modded by de4d, also known as de4ddne3.</p>
+				<p class="de4d-links">
+					${link("https://de4d.lol", "de4d.lol")}
+					${link("https://github.com/Deaddnee/de4d_s-gamja", "Source code")}
+					${link("https://codeberg.org/emersion/gamja", "Original gamja")}
+				</p>
+			</div>
+		</section>
+	`;
 }
 
 export function headerButtons(props) {

@@ -1,5 +1,5 @@
 diff --git a/components/app.js b/components/app.js
-index c203cc5..bb91ad8 100644
+index c203cc5..f6cdef6 100644
 --- a/components/app.js
 +++ b/components/app.js
 @@ -17,6 +17,7 @@ import SwitcherForm from "./switcher-form.js";
@@ -49,10 +49,11 @@ index c203cc5..bb91ad8 100644
  		this.open(nick);
  	}
  
-@@ -1616,6 +1628,10 @@ export default class App extends Component {
+@@ -1616,6 +1628,11 @@ export default class App extends Component {
  			return;
  		}
  
++		text = de4d.straighten(text);
 +		if (de4d.blockMistake(this, text)) {
 +			return;
 +		}
@@ -60,15 +61,24 @@ index c203cc5..bb91ad8 100644
  		if (text.startsWith("//")) {
  			text = text.slice(1);
  		} else if (text.startsWith("/")) {
-@@ -2076,6 +2092,7 @@ export default class App extends Component {
+@@ -2006,6 +2023,7 @@ export default class App extends Component {
+ 	componentDidMount() {
+ 		this.baseTitle = document.title;
+ 		setupKeybindings(this);
++		de4d.setupPhone(this);
+ 		window.addEventListener("focus", this.handleWindowFocus);
+ 	}
+ 
+@@ -2076,6 +2094,8 @@ export default class App extends Component {
  						onAddNetwork=${this.handleAddNetworkClick}
  						onManageNetwork=${() => this.handleManageNetworkClick(activeBuffer.server)}
  						onOpenSettings=${this.handleOpenSettingsClick}
 +						onCommand=${(command) => this.executeCommand(command)}
++						app=${this}
  					/>
  				</section>
  			`;
-@@ -2210,6 +2227,10 @@ export default class App extends Component {
+@@ -2210,6 +2230,10 @@ export default class App extends Component {
  			break;
  		}
  
@@ -80,14 +90,14 @@ index c203cc5..bb91ad8 100644
  		if (this.state.error) {
  			error = html`
 diff --git a/components/buffer-header.js b/components/buffer-header.js
-index 5b2b56a..78bfc5a 100644
+index 5b2b56a..3f5e8ec 100644
 --- a/components/buffer-header.js
 +++ b/components/buffer-header.js
 @@ -3,6 +3,7 @@ import linkify from "../lib/linkify.js";
  import { strip as stripANSI } from "../lib/ansi.js";
  import { BufferType, ServerStatus, getServerName } from "../state.js";
  import * as irc from "../lib/irc.js";
-+import { headerButtons } from "../de4d/de4d.js";
++import { headerButtons, phoneBar } from "../de4d/de4d.js";
  
  const UserStatus = {
  	HERE: "here",
@@ -99,6 +109,14 @@ index 5b2b56a..78bfc5a 100644
  		if (props.server.isBouncer) {
  			if (props.server.bouncerNetID) {
  				if (fullyConnected) {
+@@ -219,6 +221,7 @@ export default function BufferHeader(props) {
+ 	}
+ 
+ 	return html`
++		${phoneBar(props, name)}
+ 		<div class="title">${name}</div>
+ 		${description ? html`<div class="description">${description}</div>` : null}
+ 		<div class="actions">${actions}</div>
 diff --git a/components/buffer.js b/components/buffer.js
 index 3112a57..acc5507 100644
 --- a/components/buffer.js
@@ -120,12 +138,12 @@ index 3112a57..acc5507 100644
  
  		if (!content) {
 diff --git a/components/composer.js b/components/composer.js
-index eaa5659..be4f175 100644
+index eaa5659..5c60c96 100644
 --- a/components/composer.js
 +++ b/components/composer.js
 @@ -1,4 +1,5 @@
  import { html, Component, createRef } from "../lib/index.js";
-+import { recall, remember } from "../de4d/de4d.js";
++import { composerButtons, recall, remember } from "../de4d/de4d.js";
  
  function encodeContentDisposition(filename) {
  	// Encode filename according to RFC 5987 if necessary. Note,
@@ -153,6 +171,34 @@ index eaa5659..be4f175 100644
  		if (!this.props.autocomplete || event.key !== "Tab") {
  			return;
  		}
+@@ -313,6 +324,7 @@ export default class Composer extends Component {
+ 					onPaste=${this.handleInputPaste}
+ 					maxlength=${this.props.maxLen}
+ 				/>
++				${composerButtons(this)}
+ 			</form>
+ 		`;
+ 	}
+diff --git a/components/connect-form.js b/components/connect-form.js
+index 6eab2df..72c3625 100644
+--- a/components/connect-form.js
++++ b/components/connect-form.js
+@@ -1,5 +1,6 @@
+ import { html, Component, createRef } from "../lib/index.js";
+ import linkify from "../lib/linkify.js";
++import { credit } from "../de4d/de4d.js";
+ 
+ export default class ConnectForm extends Component {
+ 	state = {
+@@ -227,6 +228,8 @@ export default class ConnectForm extends Component {
+ 				<button disabled=${disabled}>Connect</button>
+ 
+ 				${status}
++
++				${credit()}
+ 			</form>
+ 		`;
+ 	}
 diff --git a/components/help.js b/components/help.js
 index d069bb9..c555dc7 100644
 --- a/components/help.js
@@ -169,15 +215,87 @@ index d069bb9..c555dc7 100644
  	l.push(html`
  		<dt><kbd>Tab</kbd></dt>
  		<dd>Automatically complete nickname or channel</dd>
+diff --git a/components/settings-form.js b/components/settings-form.js
+index 31e045e..b224ccd 100644
+--- a/components/settings-form.js
++++ b/components/settings-form.js
+@@ -1,4 +1,5 @@
+ import { html, Component } from "../lib/index.js";
++import { about } from "../de4d/de4d.js";
+ 
+ export default class SettingsForm extends Component {
+ 	state = {};
+@@ -106,6 +107,7 @@ export default class SettingsForm extends Component {
+ 				<button>
+ 					Close
+ 				</button>
++				${about()}
+ 			</form>
+ 		`;
+ 	}
 diff --git a/index.html b/index.html
-index ec656db..7bba6de 100644
+index ec656db..017c1ad 100644
 --- a/index.html
 +++ b/index.html
-@@ -5,6 +5,7 @@
+@@ -5,8 +5,15 @@
  		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'none'; object-src 'none'; connect-src *;">
  		<title>gamja IRC client</title>
  		<link rel="stylesheet" href="./style.css">
 +		<link rel="stylesheet" href="./de4d/de4d.css">
  		<script type="module" src="./main.js"></script>
- 		<meta name="viewport" content="width=device-width, initial-scale=1">
+-		<meta name="viewport" content="width=device-width, initial-scale=1">
++		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
++		<meta name="theme-color" content="#000000">
++		<meta name="apple-mobile-web-app-capable" content="yes">
++		<meta name="mobile-web-app-capable" content="yes">
++		<meta name="apple-mobile-web-app-status-bar-style" content="black">
++		<meta name="apple-mobile-web-app-title" content="IRC">
++		<link rel="apple-touch-icon" href="./de4d/icon-180.png">
  		<link rel="manifest" href="manifest.json">
+ 	</head>
+ 	<body>
+diff --git a/lib/client.js b/lib/client.js
+index f94f0e6..37dfcd5 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -171,9 +171,13 @@ export default class Client extends EventTarget {
+ 			}, 0);
+ 			return;
+ 		}
++		let ws = this.ws; // de4d: ignore a connection once another replaced it
+ 		this.ws.addEventListener("open", this.handleOpen.bind(this));
+ 
+ 		this.ws.addEventListener("message", (event) => {
++			if (this.ws !== ws) {
++				return;
++			}
+ 			try {
+ 				this.handleMessage(event);
+ 			} catch (err) {
+@@ -183,6 +187,9 @@ export default class Client extends EventTarget {
+ 		});
+ 
+ 		this.ws.addEventListener("close", (event) => {
++			if (this.ws !== ws) {
++				return;
++			}
+ 			console.log("Connection closed (code: " + event.code + ")");
+ 
+ 			if (event.code !== NORMAL_CLOSURE && event.code !== GOING_AWAY) {
+diff --git a/manifest.json b/manifest.json
+index 37ea9bc..055e742 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -3,5 +3,11 @@
+ 	"short_name": "gamja",
+ 	"start_url": ".",
+ 	"display": "standalone",
+-	"scope": "."
++	"scope": ".",
++	"background_color": "#000000",
++	"theme_color": "#000000",
++	"icons": [
++		{ "src": "./de4d/icon-180.png", "sizes": "180x180", "type": "image/png" },
++		{ "src": "./de4d/icon-512.png", "sizes": "512x512", "type": "image/png" }
++	]
+ }
